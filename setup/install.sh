@@ -1,0 +1,236 @@
+#!/usr/bin/env bash
+#
+# ROS 2 학습 환경 설치 스크립트 (Ubuntu 24.04 / WSL2 또는 네이티브)
+#
+#   git clone <repo> ~/ros2-study     (또는 Windows에서 C:\Work\ROS2 로)
+#   cd <repo> && ./setup/install.sh
+#
+# 하는 일:
+#   1) ROS 2 Jazzy + Gazebo Harmonic apt 저장소 등록
+#   2) 필요한 패키지 전부 설치 (약 25분, 약 8GB)
+#   3) ~/.bashrc 에 환경 설정 추가
+#   4) ~/ros2_ws 생성 후 src 를 이 저장소로 연결
+#   5) colcon 빌드
+#
+# 여러 번 실행해도 안전합니다 (idempotent).
+
+set -eo pipefail
+
+REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+WS="$HOME/ros2_ws"
+ROS_DISTRO_NAME=jazzy
+LOG=/tmp/ros2-study-install.log
+
+log()  { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
+warn() { printf '\033[1;33m[!] %s\033[0m\n' "$*"; }
+die()  { printf '\033[1;31m[X] %s\033[0m\n' "$*" >&2; exit 1; }
+
+# --------------------------------------------------------------------------
+log "환경 확인"
+# --------------------------------------------------------------------------
+[ -f /etc/os-release ] || die "/etc/os-release 없음. Ubuntu 가 아닙니다."
+. /etc/os-release
+echo "  배포판   : $PRETTY_NAME"
+echo "  저장소   : $REPO_DIR"
+echo "  워크스페이스: $WS"
+
+if [ "${VERSION_ID:-}" != "24.04" ]; then
+  warn "Ubuntu 24.04 가 아닙니다 (현재 ${VERSION_ID:-?}). ROS 2 Jazzy 는 24.04 대상입니다."
+  read -rp "  그래도 계속할까요? [y/N] " a; [ "$a" = y ] || exit 1
+fi
+
+if grep -qi microsoft /proc/version 2>/dev/null; then
+  echo "  WSL      : 예"
+  IS_WSL=1
+else
+  echo "  WSL      : 아니오 (네이티브 리눅스)"
+  IS_WSL=0
+fi
+
+# sudo 확인.
+#   sudo -v 는 비밀번호가 필요한데 터미널이 없으면 "영원히" 멈춘다
+#   (SIGTERM 도 무시해서 timeout 으로도 안 죽는다). 그래서 -n 으로 먼저 본다.
+if ! sudo -n true 2>/dev/null; then
+  if [ -t 0 ]; then
+    sudo -v || die "sudo 권한이 필요합니다."
+  else
+    die "sudo 비밀번호가 필요합니다. 이 스크립트를 터미널에서 직접 실행하세요."
+  fi
+fi
+
+# 설치가 15분 넘게 걸리므로 sudo 자격을 계속 갱신해 둔다
+( while sleep 60; do sudo -n true 2>/dev/null || exit; kill -0 "$$" 2>/dev/null || exit; done ) &
+SUDO_KEEPALIVE=$!
+trap 'kill "$SUDO_KEEPALIVE" 2>/dev/null || true' EXIT
+
+# --------------------------------------------------------------------------
+log "1/5  apt 저장소 등록"
+# --------------------------------------------------------------------------
+export DEBIAN_FRONTEND=noninteractive
+
+sudo apt-get update -qq
+sudo apt-get install -y -qq \
+  locales curl gnupg ca-certificates software-properties-common apt-transport-https \
+  >/dev/null
+
+sudo locale-gen en_US en_US.UTF-8 >/dev/null 2>&1
+sudo update-locale LC_ALL=en_US.UTF-8 LANG=en_US.UTF-8
+sudo add-apt-repository -y universe >/dev/null 2>&1
+
+# ROS 2 아카이브 키.
+# 공식 문서는 raw.githubusercontent.com 에서 받으라고 하지만 rate limit(429)에
+# 걸리는 경우가 잦아서, 실패하면 Ubuntu 키서버로 넘어간다.
+ROS_KEYRING=/usr/share/keyrings/ros-archive-keyring.gpg
+ROS_KEY_ID=C1CF6E31E6BADE8868B172B4F42ED6FBAB17C654
+if [ ! -s "$ROS_KEYRING" ]; then
+  echo "  ROS 2 키 가져오는 중..."
+  if curl -fsSL --max-time 30 https://raw.githubusercontent.com/ros/rosdistro/master/ros.key \
+       | sudo gpg --dearmor -o "$ROS_KEYRING" 2>/dev/null && [ -s "$ROS_KEYRING" ]; then
+    echo "    GitHub 에서 성공"
+  else
+    warn "  GitHub 실패 (rate limit 등). Ubuntu 키서버로 재시도."
+    curl -fsSL --max-time 30 \
+      "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x${ROS_KEY_ID}" \
+      | sudo gpg --dearmor -o "$ROS_KEYRING"
+    [ -s "$ROS_KEYRING" ] || die "ROS 2 키를 가져오지 못했습니다."
+    echo "    키서버에서 성공"
+  fi
+  sudo chmod 0644 "$ROS_KEYRING"
+fi
+
+echo "deb [arch=$(dpkg --print-architecture) signed-by=$ROS_KEYRING] http://packages.ros.org/ros2/ubuntu $VERSION_CODENAME main" \
+  | sudo tee /etc/apt/sources.list.d/ros2.list >/dev/null
+
+# Gazebo (OSRF)
+GZ_KEYRING=/usr/share/keyrings/pkgs-osrf-archive-keyring.gpg
+if [ ! -s "$GZ_KEYRING" ]; then
+  curl -fsSL https://packages.osrfoundation.org/gazebo.gpg | sudo tee "$GZ_KEYRING" >/dev/null
+  sudo chmod 0644 "$GZ_KEYRING"
+fi
+echo "deb [arch=$(dpkg --print-architecture) signed-by=$GZ_KEYRING] http://packages.osrfoundation.org/gazebo/ubuntu-stable $VERSION_CODENAME main" \
+  | sudo tee /etc/apt/sources.list.d/gazebo-stable.list >/dev/null
+
+sudo apt-get update -qq
+
+# --------------------------------------------------------------------------
+log "2/5  패키지 설치 (오래 걸립니다. 로그: $LOG)"
+# --------------------------------------------------------------------------
+PKGS=(
+  ros-${ROS_DISTRO_NAME}-desktop
+  ros-dev-tools
+  ros-${ROS_DISTRO_NAME}-ros-gz
+  ros-${ROS_DISTRO_NAME}-turtlebot3
+  ros-${ROS_DISTRO_NAME}-turtlebot3-msgs
+  ros-${ROS_DISTRO_NAME}-turtlebot3-gazebo
+  ros-${ROS_DISTRO_NAME}-turtlebot3-cartographer
+  ros-${ROS_DISTRO_NAME}-navigation2
+  ros-${ROS_DISTRO_NAME}-nav2-bringup
+  ros-${ROS_DISTRO_NAME}-slam-toolbox
+  ros-${ROS_DISTRO_NAME}-teleop-twist-keyboard
+  ros-${ROS_DISTRO_NAME}-joint-state-publisher-gui
+  ros-${ROS_DISTRO_NAME}-xacro
+  ros-${ROS_DISTRO_NAME}-rmw-cyclonedds-cpp
+  python3-argcomplete
+  mesa-utils
+  gz-harmonic
+)
+
+: > "$LOG"
+FAILED=()
+for p in "${PKGS[@]}"; do
+  printf '  %-46s' "$p"
+  if sudo apt-get install -y -q "$p" </dev/null >>"$LOG" 2>&1; then
+    echo "OK"
+  else
+    echo "FAILED"
+    FAILED+=("$p")
+  fi
+done
+
+if [ ${#FAILED[@]} -gt 0 ]; then
+  warn "설치 실패: ${FAILED[*]}"
+  warn "$LOG 를 확인하세요."
+fi
+
+# --------------------------------------------------------------------------
+log "3/5  ~/.bashrc 환경 설정"
+# --------------------------------------------------------------------------
+# 기존 블록을 지우고 새로 쓴다 (여러 번 실행해도 중복되지 않음)
+sed -i '/# >>> ROS2 STUDY >>>/,/# <<< ROS2 STUDY <<</d' "$HOME/.bashrc" 2>/dev/null || true
+
+cat >> "$HOME/.bashrc" <<BRC
+# >>> ROS2 STUDY >>>
+source /opt/ros/${ROS_DISTRO_NAME}/setup.bash
+[ -f "\$HOME/ros2_ws/install/setup.bash" ] && source "\$HOME/ros2_ws/install/setup.bash"
+
+export ROS2_STUDY_REPO="${REPO_DIR}"
+
+# --- DDS / 탐색 범위 ---
+export ROS_DOMAIN_ID=42
+export ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST   # 이 PC 안에서만 통신
+export RMW_IMPLEMENTATION=rmw_cyclonedds_cpp     # WSL 에서 더 안정적
+
+# --- 시뮬레이터 ---
+export TURTLEBOT3_MODEL=burger
+export GZ_SIM_RESOURCE_PATH="\$HOME/ros2_ws/src/my_robot_sim/models:\$HOME/ros2_ws/src/my_robot_sim/worlds\${GZ_SIM_RESOURCE_PATH:+:\$GZ_SIM_RESOURCE_PATH}"
+
+# --- 단축 명령 ---
+alias roscd='cd \$HOME/ros2_ws'
+alias rosrepo='cd \$ROS2_STUDY_REPO'
+alias rossrc='source \$HOME/ros2_ws/install/setup.bash && echo "workspace sourced"'
+rosbuild() {
+  ( cd "\$HOME/ros2_ws" && colcon build --symlink-install --parallel-workers 2 \\
+      --event-handlers console_cohesion+ "\$@" )
+}
+tb3() {
+  case "\${1:-}" in
+    burger|waffle|waffle_pi)
+      export TURTLEBOT3_MODEL="\$1"
+      sed -i "s/^export TURTLEBOT3_MODEL=.*/export TURTLEBOT3_MODEL=\$1/" "\$HOME/.bashrc"
+      echo "TURTLEBOT3_MODEL=\$1" ;;
+    *) echo "usage: tb3 {burger|waffle|waffle_pi}   (now: \$TURTLEBOT3_MODEL)" ;;
+  esac
+}
+gzsim-headless() { gz sim -v4 -r -s "\$@"; }
+
+[ -f /usr/share/colcon_argcomplete/hook/colcon-argcomplete.bash ] && \\
+  source /usr/share/colcon_argcomplete/hook/colcon-argcomplete.bash
+# <<< ROS2 STUDY <<<
+BRC
+echo "  완료"
+
+# --------------------------------------------------------------------------
+log "4/5  워크스페이스 연결"
+# --------------------------------------------------------------------------
+# build/install/log 는 반드시 리눅스 네이티브 파일시스템에 둔다.
+# (Windows /mnt/c 에 두면 빌드가 3배 이상 느려짐 — 실측 52s vs 181s)
+mkdir -p "$WS/maps"
+
+if [ -e "$WS/src" ] && [ ! -L "$WS/src" ]; then
+  warn "$WS/src 가 이미 실제 디렉터리로 존재합니다."
+  warn "백업 후 링크로 교체합니다: $WS/src.bak.$$"
+  mv "$WS/src" "$WS/src.bak.$$"
+fi
+rm -f "$WS/src"
+ln -s "$REPO_DIR/src" "$WS/src"
+echo "  $WS/src -> $REPO_DIR/src"
+
+# --------------------------------------------------------------------------
+log "5/5  빌드"
+# --------------------------------------------------------------------------
+# shellcheck disable=SC1090
+source "/opt/ros/${ROS_DISTRO_NAME}/setup.bash"
+cd "$WS"
+if colcon build --symlink-install --parallel-workers 2; then
+  echo
+  log "설치 완료"
+  echo "  새 터미널을 열거나  source ~/.bashrc  를 실행하세요."
+  echo
+  echo "  확인:"
+  echo "    ros2 run demo_nodes_cpp talker"
+  echo "    ros2 run study_py listener"
+  echo
+  echo "  커리큘럼: $REPO_DIR/docs/00-환경-정리.md 부터"
+else
+  die "빌드 실패. 위 오류를 확인하세요."
+fi

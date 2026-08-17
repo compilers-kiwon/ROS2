@@ -1,0 +1,33 @@
+# ===== colcon 빌드 산출물 (재생성 가능) =====
+build/
+install/
+log/
+
+# ===== Python =====
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+.pytest_cache/
+
+# ===== ROS 2 실행 중 생기는 것 =====
+.ros/
+*.bag
+rosbag2_*/          # rosbag 기록은 매우 큼. 필요하면 개별로 강제 추가
+*.pcd
+
+# ===== 편집기 / OS =====
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ===== 이 저장소 전용 =====
+_bench_*/
+setup/*.local.sh
+
+# Claude Code 개인 설정 (settings.json 은 공유해도 무방)
+.claude/settings.local.json

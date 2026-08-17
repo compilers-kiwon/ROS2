@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>study_py</name>
+  <version>0.1.0</version>
+  <description>ROS 2 학습용 Python 예제</description>
+  <maintainer email="compilers.kiwon@gmail.com">compi</maintainer>
+  <license>Apache-2.0</license>
+
+  <depend>rclpy</depend>
+  <depend>std_msgs</depend>
+  <depend>geometry_msgs</depend>
+  <depend>sensor_msgs</depend>
+  <depend>example_interfaces</depend>
+  <depend>tf2_ros</depend>
+  <depend>study_msgs</depend>
+
+  <exec_depend>turtlesim</exec_depend>
+  <exec_depend>ros2launch</exec_depend>
+
+  <export><build_type>ament_python</build_type></export>
+</package>

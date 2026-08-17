@@ -1,0 +1,7 @@
+# 요청
+float32 linear
+float32 angular
+---
+# 응답
+bool success
+string message

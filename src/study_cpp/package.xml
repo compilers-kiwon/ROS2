@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>study_cpp</name>
+  <version>0.1.0</version>
+  <description>ROS 2 학습용 C++ 예제</description>
+  <maintainer email="compilers.kiwon@gmail.com">compi</maintainer>
+  <license>Apache-2.0</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <depend>rclcpp</depend>
+  <depend>std_msgs</depend>
+
+  <export><build_type>ament_cmake</build_type></export>
+</package>

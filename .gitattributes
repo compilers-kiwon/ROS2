@@ -1,0 +1,27 @@
+# 셸 스크립트와 launch 파일은 반드시 LF 여야 WSL 에서 실행됩니다.
+# (CRLF 로 체크아웃되면 "bad interpreter: /usr/bin/env bash^M" 오류)
+*.sh            text eol=lf
+*.bash          text eol=lf
+*.py            text eol=lf
+*.yaml          text eol=lf
+*.yml           text eol=lf
+*.xml           text eol=lf
+*.xacro         text eol=lf
+*.urdf          text eol=lf
+*.sdf           text eol=lf
+*.msg           text eol=lf
+*.srv           text eol=lf
+*.action        text eol=lf
+*.rviz          text eol=lf
+CMakeLists.txt  text eol=lf
+*.cmake         text eol=lf
+*.md            text eol=lf
+
+# Windows 런처는 CRLF 가 안전합니다.
+*.bat           text eol=crlf
+*.cmd           text eol=crlf
+
+# 지도 파일은 바이너리로 취급 (diff 무의미)
+*.pgm           binary
+*.png           binary
+*.jpg           binary
