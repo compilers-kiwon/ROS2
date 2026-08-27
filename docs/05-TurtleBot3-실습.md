@@ -75,9 +75,14 @@ ros2 launch ros_gz_sim gz_sim.launch.py \
 # 터미널 2 — URDF -> TF (계속 떠 있어야 함)
 ros2 launch turtlebot3_gazebo robot_state_publisher.launch.py use_sim_time:=true
 
-# 터미널 3 — 로봇 스폰 (한 번 실행되고 끝남)
+# 터미널 3 — 로봇 스폰 + ROS 브리지 (계속 떠 있어야 함)
 ros2 launch turtlebot3_gazebo spawn_turtlebot3.launch.py
 ```
+
+> **터미널 3 을 끄지 마세요.** 이름은 "스폰"이지만 이 launch 안에
+> `ros_gz_bridge` 가 함께 들어 있습니다. 끄면 스폰된 로봇은 남아도
+> **`/scan`, `/odom`, `/cmd_vel` 이 전부 사라집니다.** Gazebo 와 ROS 2 는
+> 별개의 통신 시스템이라 브리지가 죽으면 ROS 쪽에서 아무것도 안 보입니다.
 
 시각화는 별도 터미널에서 `rviz2` 로 합니다.
 
