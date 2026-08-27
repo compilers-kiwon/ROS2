@@ -2,85 +2,124 @@
 
 실제 로봇 하드웨어 없이 **시뮬레이터만으로** ROS 2를 처음부터 실습할 수 있는 환경입니다.
 
+> **이 브랜치는 `lyrical` 입니다.** Ubuntu 26.04 + ROS 2 Lyrical 기준입니다.
+> Ubuntu 24.04 + Jazzy 구성은 `main` 브랜치에 그대로 남아 있습니다.
+
 ---
 
 ## 1. 환경 구성
 
 | 항목 | 내용 |
 |---|---|
-| 호스트 | Windows 11 (build 26100) |
-| 리눅스 | WSL2 · Ubuntu 24.04 LTS (`Ubuntu-24.04`) |
-| ROS 2 | **Jazzy Jalisco** (LTS, 2029년 5월까지 지원) |
-| 시뮬레이터 | **Gazebo Harmonic** (`gz sim`) |
-| 로봇 모델 | TurtleBot3 (burger / waffle / waffle_pi) |
-| 자율주행 | Nav2 + SLAM Toolbox + Cartographer |
+| 리눅스 | WSL2 · Ubuntu 26.04 LTS (`Ubuntu-26.04`, codename `resolute`) |
+| ROS 2 | **Lyrical Luth** (Ubuntu 26.04 대상) |
+| 시뮬레이터 | **Gazebo Jetty** — `gz sim` 10.5.0 (`ros-lyrical-gz-sim-vendor` 제공) |
+| 로봇 모델 | TurtleBot3 (`turtlebot3_gazebo`) |
+| SLAM | SLAM Toolbox |
+| 자율주행 | Nav2 — **구성요소만 설치됨. 아래 3절 참고** |
 | GUI | WSLg (별도 X 서버 설치 불필요) |
 
-기존 `Ubuntu-20.04` 배포판은 **건드리지 않았습니다.** 그대로 남아 있습니다.
+작업은 **전부 WSL 안에서** 합니다. Windows 쪽에 두는 파일도, 실행하는 런처도 없습니다.
 
-### 왜 Jazzy인가?
+### 왜 Lyrical인가
 
-2026년 8월 현재 최신은 Lyrical Luth(2026년 5월, Ubuntu 26.04)지만, 학습용으로는 Jazzy가 낫습니다:
+선택이라기보다 **Ubuntu 26.04에서 쓸 수 있는 유일한 ROS 2**입니다.
 
-- 나온 지 2년 넘어 **튜토리얼·교재·StackOverflow 답변이 압도적으로 많음**
-- TurtleBot3 / Nav2 / SLAM Toolbox 등 서드파티 패키지가 전부 안정화됨
-- LTS라 **2029년 5월까지** 지원 — 공부 끝낼 때까지 충분
+ROS 2는 릴리스마다 Tier 1 플랫폼이 하나로 고정됩니다. Jazzy는 Ubuntu 24.04(`noble`) 전용이라 `packages.ros.org`에 26.04(`resolute`)용 suite 자체가 없습니다. `apt install ros-jazzy-desktop`이 아예 성립하지 않습니다.
 
-Lyrical은 나온 지 3개월이라 주변 패키지가 아직 따라오는 중이라, 입문자가 쓰면 "튜토리얼대로 했는데 안 되는" 상황을 자주 만납니다.
+대신 치르는 값이 있습니다. Lyrical은 2026년 5월에 나와 아직 릴리스가 진행 중이고, 패키지가 **2,563개**로 Jazzy(3,373개)보다 적습니다. 그 차이가 커리큘럼 07·08편에 걸립니다.
 
 ---
 
 ## 2. 파일이 어디에 있나
 
-가장 헷갈리기 쉬운 부분이라 먼저 짚고 갑니다.
-
 ```
-C:\Work\ROS2\              ← git 저장소. 여기가 전부입니다
+~/Github/ROS2/             ← git 저장소. 소스는 여기가 전부입니다
 ├── README.md
 ├── docs/                  커리큘럼
-├── setup/                 새 PC 설치 스크립트
+├── setup/                 설치 스크립트
 └── src/                   ★ 실습 패키지 소스 — 여기만 직접 편집
 
-~/ros2_ws/                 ← WSL 안. 빌드 전용 (git 대상 아님)
-├── src -> /mnt/c/Work/ROS2/src    (심볼릭 링크)
+~/ros2_ws/                 ← 빌드 전용 (git 대상 아님)
+├── src -> ~/Github/ROS2/src       (심볼릭 링크)
 ├── build/  install/  log/         (자동 생성, 언제든 지워도 됨)
 └── maps/                          (SLAM 지도 저장 위치)
 ```
 
-**소스는 Windows에, 빌드 산출물은 WSL에** 두는 구조입니다. 이유는 실측 때문입니다:
+`~/ros2_ws/src/...`와 `~/Github/ROS2/src/...`는 **같은 파일**입니다. 어느 쪽으로 열어도 됩니다.
 
-| 구성 | 클린 빌드 시간 |
-|---|---|
-| 소스도 빌드도 WSL 안 | 52초 |
-| **소스는 `C:\`, 빌드는 WSL** ← 채택 | **57초** |
-| 소스도 빌드도 `C:\` | 181초 |
+### 왜 전부 WSL 안에 두나
 
-`build/`, `install/`이 `/mnt/c`에 있으면 9p 파일시스템 위에서 수만 개의 작은 파일을 쓰느라 3배 이상 느려집니다. 반면 **소스만 `C:\`에 두는 건 사실상 공짜(+10%)** 입니다.
+`/mnt/c`(Windows 드라이브)는 9p 프로토콜로 마운트되는데, **작은 파일을 많이 다루면 극단적으로 느려집니다.** 이 PC에서 실측한 값입니다:
 
-그래서 소스를 Windows 쪽에 둬서 얻는 이점을 그대로 챙깁니다:
-- Windows용 Git 도구(GitHub Desktop, Fork 등)를 그대로 사용
-- 아무 Windows 편집기로 바로 열기
-- **`wsl --unregister`로 WSL을 날려도 코드는 안전**
+| 작업 | ext4 (WSL 내부) | 9p (`/mnt/c`) |
+|---|---|---|
+| 작은 파일 600개 쓰기 | 0.01초 | 0.77초 |
+| 600개 읽기 | 0.01초 | 1.12초 |
+| `stat` 순회 | 0.03초 | 0.34초 |
+| 200MB 순차 쓰기 | 0.10초 | 0.52초 |
 
-VS Code를 쓴다면 **WSL 확장**을 설치하고 WSL 터미널에서 `code ~/ros2_ws`로 여는 것이 가장 편합니다 (심볼릭 링크를 따라가서 소스가 그대로 보입니다).
+큰 파일 하나는 5배로 끝나지만 **작은 파일은 100배 가까이 벌어집니다.** colcon 빌드가 정확히 후자의 작업이라, `build/`·`install/`을 `/mnt/c`에 두면 빌드가 3배 이상 걸립니다.
+
+전부 WSL 안에 두면 이 문제가 사라지고, 덤으로 **CRLF 줄바꿈 사고와 파일 권한 문제도 원천 소멸**합니다.
+
+대신 지켜야 할 것이 하나 있습니다 — **`wsl --unregister`를 하면 코드가 사라집니다.** 커밋하고 푸시하는 습관을 들이세요. git 밖에 있는 것(SLAM 지도, rosbag 기록, 실험용 스크래치)은 복구되지 않습니다.
+
+VS Code를 쓴다면 **WSL 확장**을 설치하고 WSL 터미널에서 `code ~/ros2_ws`로 여는 것이 가장 편합니다.
 
 ---
 
-## 3. 시작하기
+## 3. 지금 어디까지 되나 (중요)
 
-### 터미널 열기
+**00~06편은 그대로 진행할 수 있습니다. 07·08편은 아직 막혀 있습니다.**
+
+Nav2는 알고리즘 패키지 35개가 전부 설치됩니다 — AMCL, planner, controller, BT navigator, costmap, waypoint follower 다 있습니다. **없는 것은 그걸 띄우는 launch와 파라미터입니다:**
+
+| 없는 패키지 | 무엇이 막히나 |
+|---|---|
+| `nav2-bringup` | Nav2 전체를 띄우는 표준 launch + params YAML |
+| `turtlebot3-navigation2` | TurtleBot3용 Nav2 설정 |
+| `turtlebot3-cartographer` | 06편의 Cartographer 비교 실습(선택 항목) |
+| `turtlebot3` (메타패키지) | `turtlebot3_teleop` 등. `teleop_twist_keyboard`로 대체 가능 |
+
+`turtlebot3_gazebo`는 `turtlebot3_description`에 의존하지 않는 자기완결형이라 **정상 설치되고, 05·06편은 영향받지 않습니다.**
+
+이 패키지들은 "안 나올 것"이 아니라 **"아직 안 나온 것"** 으로 보입니다. Lyrical 릴리스가 진행 중이고(2026년 8월 중순에도 갱신됨), Nav2는 36개 중 35개가 이미 올라와 있습니다. 확인은 이렇게 합니다:
 
 ```bash
-wsl -d Ubuntu-24.04
+apt-cache policy ros-lyrical-nav2-bringup
 ```
 
-셸이 열리면 ROS 2 환경이 **자동으로 잡혀 있습니다** (`.bashrc`에서 source 처리됨).
+버전이 잡히면 07편을 진행할 수 있습니다.
+
+---
+
+## 4. 설치
+
+```bash
+git clone <저장소-URL> ~/Github/ROS2
+cd ~/Github/ROS2 && git switch lyrical
+./setup/install.sh
+```
+
+`install.sh`가 apt 저장소 등록 → 패키지 설치 → `.bashrc` 설정 → 워크스페이스 연결 → 빌드까지 전부 합니다. 약 25분 걸리고, 여러 번 실행해도 안전합니다.
+
+> Gazebo는 OSRF 저장소를 쓰지 않습니다. 26.04용 `gz-harmonic`이 거기에 없고,
+> `ros-lyrical-gz-sim-vendor`가 시뮬레이터를 통째로 제공하기 때문입니다.
+> 그래서 등록하는 apt 저장소가 ROS 하나뿐입니다.
+
+---
+
+## 5. 시작하기
+
+설치가 끝나면 새 터미널을 열거나 `source ~/.bashrc`를 실행하세요. ROS 2 환경이 자동으로 잡힙니다.
 
 ### 잘 깔렸는지 확인
 
 ```bash
 ros2 doctor --report | head -30
 ros2 pkg list | wc -l
+gz sim --versions
 ```
 
 ### 첫 실습 — 5분
@@ -102,7 +141,7 @@ rqt_graph
 
 ---
 
-## 4. 커리큘럼
+## 6. 커리큘럼
 
 순서대로 따라가세요. 각 문서는 **개념 → 실습 → 확인 문제** 구조입니다.
 
@@ -115,117 +154,77 @@ rqt_graph
 | 04 | [Gazebo 시뮬레이션](docs/04-Gazebo-시뮬레이션.md) | gz sim, SDF 월드, ros_gz_bridge, 센서 | 8시간 |
 | 05 | [TurtleBot3 실습](docs/05-TurtleBot3-실습.md) | 완성된 로봇으로 주행·센서 다루기 | 4시간 |
 | 06 | [SLAM 지도 작성](docs/06-SLAM-지도작성.md) | slam_toolbox로 지도 만들고 저장 | 4시간 |
-| 07 | [Navigation2](docs/07-Navigation2.md) | 자율주행, AMCL, 경로계획, 코스트맵 | 8시간 |
-| 08 | [종합 프로젝트](docs/08-종합프로젝트.md) | 웨이포인트 순찰 로봇 직접 만들기 | 8시간 |
+| 07 | [Navigation2](docs/07-Navigation2.md) | 자율주행, AMCL, 경로계획, 코스트맵 | **보류** (3절 참고) |
+| 08 | [종합 프로젝트](docs/08-종합프로젝트.md) | 웨이포인트 순찰 로봇 직접 만들기 | **보류** (07 필요) |
 | 99 | [문제 해결](docs/99-문제해결.md) | 자주 터지는 것들 + 해결법 | 참고용 |
 | — | [치트시트](docs/치트시트.md) | 명령어 모음. 옆에 띄워두고 보세요 | 참고용 |
 
+지금 진행 가능한 분량은 **00~06편, 약 35시간**입니다.
+
 ---
 
-## 5. 이 PC의 성능 (실측값)
+## 7. 이 PC 사양
 
-이 컴퓨터는 **i5-7200U (2코어/4스레드) + Intel HD 620** 입니다.
-그래픽은 현재 **GPU 가속 없이 소프트웨어 렌더링(`llvmpipe`)** 으로 동작합니다
-(2020년판 Intel 드라이버가 WSLg의 WDDM 2.9+ 요구를 못 맞춤 — [원인과 개선법](docs/00-환경-정리.md#7-그래픽-성능--현재-상태와-개선법)).
-
-**그런데 실제로 재보니 학습에는 전혀 문제가 없습니다:**
-
-| 항목 | 실측 |
+| 항목 | 값 |
 |---|---|
-| **Gazebo 헤드리스 RTF** | **0.98 ~ 1.03 (완전 실시간)** |
-| Gazebo GUI RTF | 기동 직후 0.07 → 안정화되며 회복 |
-| RViz2 / rqt / rqt_graph | 정상 동작 |
-| 라이다 발행 (`/scan`) | 4Hz 안정 |
-| 워크스페이스 클린 빌드 | 52초 (5개 패키지) |
+| CPU | Intel Core i7-14700K (14코어 / 28스레드) |
+| RAM | 31GB (swap 8GB) |
+| 디스크 | ext4 여유 870GB |
+| 커널 | 6.18 (WSL2) |
+| GUI | WSLg — `DISPLAY=:0`, `WAYLAND_DISPLAY=wayland-0` |
 
-핵심은 **3D 렌더링만 느리고 물리 연산은 멀쩡하다**는 점입니다.
-GPU가 없어도 CPU 2코어로 이 정도 월드의 물리·센서 시뮬레이션은 실시간으로 돌아갑니다.
-
-### 그래서 이렇게 씁니다
-
-**Gazebo는 화면 없이(`gui:=false`) 돌리고, 시각화는 RViz2로 봅니다.**
-센서·물리는 100% 동일하게 동작하고 3D 렌더링 부하만 사라집니다.
+`/dev/dxg`와 `libd3d12.so`가 모두 있어 **GPU 패스스루 경로는 열려 있습니다.** 실제로 가속이 걸리는지는 설치 후 확인하세요:
 
 ```bash
-# SLAM / Nav2 실습은 이 방식으로
+glxinfo -B | grep 'OpenGL renderer'
+```
+
+- `D3D12 (...)` → GPU 가속됨
+- `llvmpipe` → CPU 소프트웨어 렌더링. 동작은 하지만 3D가 느립니다
+
+`llvmpipe`가 나오면 **Gazebo를 헤드리스(`gui:=false`)로 돌리고 RViz2로 시각화**하세요. 센서·물리는 100% 동일하게 동작하고 3D 렌더링 부하만 사라집니다.
+
+```bash
 ros2 launch turtlebot3_gazebo turtlebot3_world.launch.py gui:=false
 rviz2   # 다른 터미널에서
 ```
 
-이미 반영된 것들:
-
-1. **헤드리스 우선** — 커리큘럼이 전부 이 방식 기준입니다. `gzsim-headless` 단축 명령도 있습니다.
-2. **`burger` 모델 기본값** — waffle(카메라 포함)보다 가볍습니다. 카메라 실습 때만 바꾸세요.
-3. **센서 주기 하향** — 직접 만든 로봇의 라이다는 5Hz로 설정했습니다 (학습엔 충분).
-4. **빌드 워커 2개 제한** — `rosbuild`가 메모리 부족으로 죽지 않도록.
-
-Gazebo GUI를 켜는 건 월드 구조를 눈으로 확인할 때만 잠깐 쓰세요.
-**느린 것이지 고장난 게 아닙니다.** 자세한 대처는 [99-문제해결](docs/99-문제해결.md)에 있습니다.
+> 커리큘럼 곳곳에 헤드리스 우선 전략과 `burger` 모델 기본값, 라이다 5Hz 하향 같은
+> 저사양 대응이 들어 있습니다. 이 PC에서는 대부분 불필요하지만, 헤드리스 자체는
+> 렌더링 낭비가 없어 여전히 권장할 만합니다.
 
 ---
 
-## 6. 자주 쓰는 명령 모음
+## 8. 자주 쓰는 명령 모음
 
 환경에 등록해 둔 단축 명령입니다:
 
 | 명령 | 하는 일 |
 |---|---|
-| `rosbuild` | `~/ros2_ws` 빌드 (메모리 안전 옵션 적용) |
+| `rosbuild` | `~/ros2_ws` 빌드 |
 | `rossrc` | 워크스페이스 다시 source |
 | `roscd` | `~/ros2_ws`로 이동 |
+| `rosrepo` | 이 저장소로 이동 |
 | `tb3` | TurtleBot3 모델 전환 (`tb3 burger` / `tb3 waffle`) |
 | `gzsim-headless` | Gazebo를 GUI 없이 실행 |
 
 ---
 
-## 7. 다른 PC에서 이어서 하기 (GitHub)
+## 9. 다른 PC에서 이어서 하기 (GitHub)
 
 ### 무엇을 올리고 무엇을 안 올리나
 
-"워크스페이스까지 올릴까, 설정 방법만 올릴까"는 사실 **양자택일이 아닙니다.**
-실제 크기를 재보면 답이 나옵니다:
+무거운 건 ROS 2와 Gazebo 본체인데 이건 애초에 git으로 옮길 물건이 아닙니다. apt로 설치해야 합니다. 반면 정작 아까운 내 코드는 얼마 안 됩니다.
 
 | 대상 | 크기 | git에 올리나 |
 |---|---|---|
-| `src/` 실습 소스 (40개 파일) | **240KB** | **올린다** — 부담이 전혀 없음 |
+| `src/` 실습 소스 (35개 파일) | **216KB** | **올린다** — 부담이 전혀 없음 |
 | `docs/`, `setup/` | 수백 KB | **올린다** |
-| `build/` `install/` `log/` | 22MB | 안 올림 — 재빌드하면 생김 |
-| `/opt/ros/jazzy` (ROS 2 본체) | 841MB | **못 올림** |
-| Gazebo 등 시스템 패키지 포함 전체 | **7.1GB** | **못 올림** |
-
-**핵심:** 무거운 건 ROS 2와 Gazebo 본체(7GB+)인데, 이건 애초에 git으로 옮길 수 있는 물건이 아닙니다. apt로 설치해야 합니다. 반면 정작 아까운 내 코드는 240KB밖에 안 됩니다.
+| `build/` `install/` `log/` | 수십 MB | 안 올림 — 재빌드하면 생김 |
+| `/opt/ros/lyrical` + Gazebo 등 | GB 단위 | **못 올림** — `install.sh`로 재현 |
 
 그래서 정답은 **소스는 전부 올리고, 무거운 건 설치 스크립트로 재현**입니다.
 그 스크립트가 [`setup/install.sh`](setup/install.sh)입니다.
-
-### 처음 올리기
-
-```bash
-cd C:\Work\ROS2
-git init -b main
-git add -A
-git commit -m "ROS 2 학습 환경 초기 구성"
-git remote add origin <저장소-URL>
-git push -u origin main
-```
-
-### 다른 PC에서 받아서 시작
-
-```bash
-git clone <저장소-URL> ~/ros2-study
-cd ~/ros2-study && ./setup/install.sh
-```
-
-`install.sh`가 apt 저장소 등록 → 패키지 설치 → `.bashrc` 설정 → 워크스페이스 연결 → 빌드까지 전부 합니다. 약 25분 걸립니다. 여러 번 실행해도 안전합니다.
-
-### 줄바꿈 주의 (Windows ↔ Linux)
-
-`.gitattributes`에 `*.sh`, `*.py` 등을 **LF 고정**으로 지정해 두었습니다.
-이게 없으면 Windows에서 체크아웃할 때 CRLF로 바뀌어 WSL에서 이런 오류가 납니다:
-
-```
-bad interpreter: /usr/bin/env bash^M: no such file or directory
-```
 
 ### 지도(map) 파일은?
 
@@ -241,9 +240,13 @@ cp ~/ros2_ws/maps/my_map.* $ROS2_STUDY_REPO/maps/
 
 ---
 
-## 8. 참고 링크
+## 10. 참고 링크
 
-- [ROS 2 Jazzy 공식 문서](https://docs.ros.org/en/jazzy/)
-- [Gazebo Harmonic 문서](https://gazebosim.org/docs/harmonic/)
+- [ROS 2 Lyrical 공식 문서](https://docs.ros.org/en/lyrical/)
+- [Gazebo 문서](https://gazebosim.org/docs/)
 - [Nav2 문서](https://docs.nav2.org/)
 - [TurtleBot3 e-Manual](https://emanual.robotis.com/docs/en/platform/turtlebot3/overview/)
+
+> **검색 요령:** 자료가 대부분 Jazzy/Humble 기준입니다. 개념과 API는 거의 그대로
+> 통하지만 패키지 이름과 launch 인자가 다를 수 있습니다. 막히면
+> [99. 문제 해결](docs/99-문제해결.md)의 "검색 요령" 절을 보세요.
