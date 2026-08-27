@@ -172,17 +172,18 @@ rqt_graph
 | 디스크 | ext4 여유 870GB |
 | 커널 | 6.18 (WSL2) |
 | GUI | WSLg — `DISPLAY=:0`, `WAYLAND_DISPLAY=wayland-0` |
+| **렌더러** | **`llvmpipe` — CPU 소프트웨어 렌더링 (실측)** |
 
-`/dev/dxg`와 `libd3d12.so`가 모두 있어 **GPU 패스스루 경로는 열려 있습니다.** 실제로 가속이 걸리는지는 설치 후 확인하세요:
+`/dev/dxg`와 `libd3d12.so`가 다 있는데도 **GPU 가속이 걸리지 않습니다.** 실측 결과입니다:
 
-```bash
-glxinfo -B | grep 'OpenGL renderer'
+```
+$ glxinfo -B | grep 'OpenGL renderer'
+OpenGL renderer string: llvmpipe (LLVM 21.1.8, 256 bits)
 ```
 
-- `D3D12 (...)` → GPU 가속됨
-- `llvmpipe` → CPU 소프트웨어 렌더링. 동작은 하지만 3D가 느립니다
+CPU 가 강력해도 **3D 렌더링은 소프트웨어로 처리**된다는 뜻입니다. 물리 연산과는 무관합니다.
 
-`llvmpipe`가 나오면 **Gazebo를 헤드리스로 돌리고 RViz2로 시각화**하세요. 센서·물리는 100% 동일하게 동작하고 3D 렌더링 부하만 사라집니다.
+그래서 **Gazebo를 헤드리스로 돌리고 RViz2로 시각화**하세요. 센서·물리는 100% 동일하게 동작하고 3D 렌더링 부하만 사라집니다.
 
 저장소의 `my_robot_sim` 은 `gui:=false` 를 지원합니다:
 
@@ -193,9 +194,9 @@ ros2 launch my_robot_sim spawn_robot.launch.py gui:=false
 TurtleBot3 쪽은 Lyrical 의 launch 에 `gui` 인자가 없어 조합이 조금 다릅니다 —
 [05장 2절](docs/05-TurtleBot3-실습.md#헤드리스로-돌리기-)을 보세요.
 
-> 커리큘럼 곳곳에 헤드리스 우선 전략과 `burger` 모델 기본값, 라이다 5Hz 하향 같은
-> 저사양 대응이 들어 있습니다. 이 PC에서는 대부분 불필요하지만, 헤드리스 자체는
-> 렌더링 낭비가 없어 여전히 권장할 만합니다.
+> 커리큘럼의 헤드리스 우선 전략은 이 PC에서도 **여전히 유효합니다.** GPU 가속이
+> 안 걸리기 때문입니다. 반면 `burger` 모델 기본값이나 라이다 5Hz 하향 같은
+> CPU 부담 대응은 28스레드 / 31GB 환경에서는 굳이 필요하지 않습니다.
 
 ---
 
