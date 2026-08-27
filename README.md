@@ -38,7 +38,6 @@ Lyrical은 나온 지 3개월이라 주변 패키지가 아직 따라오는 중�
 C:\Work\ROS2\              ← git 저장소. 여기가 전부입니다
 ├── README.md
 ├── docs/                  커리큘럼
-├── scripts/               Windows 런처 (.bat)
 ├── setup/                 새 PC 설치 스크립트
 └── src/                   ★ 실습 패키지 소스 — 여기만 직접 편집
 
@@ -70,12 +69,6 @@ VS Code를 쓴다면 **WSL 확장**을 설치하고 WSL 터미널에서 `code ~/
 ## 3. 시작하기
 
 ### 터미널 열기
-
-```bat
-scripts\ros2-shell.bat
-```
-
-또는 직접:
 
 ```bash
 wsl -d Ubuntu-24.04
@@ -161,7 +154,7 @@ rviz2   # 다른 터미널에서
 
 이미 반영된 것들:
 
-1. **헤드리스 우선** — `scripts\*.bat` 런처와 커리큘럼이 전부 이 방식 기준입니다. `gzsim-headless` 단축 명령도 있습니다.
+1. **헤드리스 우선** — 커리큘럼이 전부 이 방식 기준입니다. `gzsim-headless` 단축 명령도 있습니다.
 2. **`burger` 모델 기본값** — waffle(카메라 포함)보다 가볍습니다. 카메라 실습 때만 바꾸세요.
 3. **센서 주기 하향** — 직접 만든 로봇의 라이다는 5Hz로 설정했습니다 (학습엔 충분).
 4. **빌드 워커 2개 제한** — `rosbuild`가 메모리 부족으로 죽지 않도록.
@@ -195,7 +188,7 @@ Gazebo GUI를 켜는 건 월드 구조를 눈으로 확인할 때만 잠깐 쓰�
 | 대상 | 크기 | git에 올리나 |
 |---|---|---|
 | `src/` 실습 소스 (40개 파일) | **240KB** | **올린다** — 부담이 전혀 없음 |
-| `docs/`, `scripts/`, `setup/` | 수백 KB | **올린다** |
+| `docs/`, `setup/` | 수백 KB | **올린다** |
 | `build/` `install/` `log/` | 22MB | 안 올림 — 재빌드하면 생김 |
 | `/opt/ros/jazzy` (ROS 2 본체) | 841MB | **못 올림** |
 | Gazebo 등 시스템 패키지 포함 전체 | **7.1GB** | **못 올림** |
@@ -217,18 +210,6 @@ git push -u origin main
 ```
 
 ### 다른 PC에서 받아서 시작
-
-Windows라면 [`setup/WINDOWS-SETUP.md`](setup/WINDOWS-SETUP.md)의 1~3단계(WSL2 + Ubuntu 24.04 설치)를 먼저 하고:
-
-```powershell
-git clone <저장소-URL> C:\Work\ROS2
-wsl -d Ubuntu-24.04
-```
-```bash
-cd /mnt/c/Work/ROS2 && ./setup/install.sh
-```
-
-리눅스라면 바로:
 
 ```bash
 git clone <저장소-URL> ~/ros2-study

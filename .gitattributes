@@ -17,10 +17,6 @@ CMakeLists.txt  text eol=lf
 *.cmake         text eol=lf
 *.md            text eol=lf
 
-# Windows 런처는 CRLF 가 안전합니다.
-*.bat           text eol=crlf
-*.cmd           text eol=crlf
-
 # 지도 파일은 바이너리로 취급 (diff 무의미)
 *.pgm           binary
 *.png           binary
