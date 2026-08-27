@@ -1,24 +1,34 @@
 #!/usr/bin/env bash
 #
-# ROS 2 학습 환경 설치 스크립트 (Ubuntu 24.04 / WSL2 또는 네이티브)
+# ROS 2 학습 환경 설치 스크립트 (Ubuntu 26.04 / WSL2 또는 네이티브)
 #
-#   git clone <repo> ~/ros2-study     (또는 Windows에서 C:\Work\ROS2 로)
+#   git clone <repo> ~/ros2-study
 #   cd <repo> && ./setup/install.sh
 #
 # 하는 일:
-#   1) ROS 2 Jazzy + Gazebo Harmonic apt 저장소 등록
+#   1) ROS 2 Lyrical apt 저장소 등록
 #   2) 필요한 패키지 전부 설치 (약 25분, 약 8GB)
 #   3) ~/.bashrc 에 환경 설정 추가
 #   4) ~/ros2_ws 생성 후 src 를 이 저장소로 연결
 #   5) colcon 빌드
 #
 # 여러 번 실행해도 안전합니다 (idempotent).
+#
+# ── Jazzy 판(main 브랜치)과 다른 점 ──────────────────────────────
+#  * ROS 2 Lyrical Luth (Ubuntu 26.04 대상). Jazzy 는 24.04 전용이라 여기선 못 씁니다.
+#  * Gazebo 를 OSRF 저장소에서 받지 않습니다. 26.04(resolute)용 gz-harmonic 이
+#    아예 없고, 대신 ros-lyrical-gz-sim-vendor 가 시뮬레이터를 통째로 제공합니다.
+#    그래서 apt 저장소가 ROS 하나로 줄었습니다.
+#  * navigation2 / nav2-bringup 메타패키지가 Lyrical 에 아직 없어서
+#    Nav2 구성요소를 개별로 설치합니다. 자세한 영향은 맨 아래 안내를 보세요.
+#  * turtlebot3 / turtlebot3-cartographer 도 아직 없습니다.
+#    turtlebot3-gazebo 는 자기완결형이라 정상 설치되고 05·06 편은 그대로 됩니다.
 
 set -eo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WS="$HOME/ros2_ws"
-ROS_DISTRO_NAME=jazzy
+ROS_DISTRO_NAME=lyrical
 LOG=/tmp/ros2-study-install.log
 
 log()  { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
@@ -31,11 +41,13 @@ log "환경 확인"
 [ -f /etc/os-release ] || die "/etc/os-release 없음. Ubuntu 가 아닙니다."
 . /etc/os-release
 echo "  배포판   : $PRETTY_NAME"
+echo "  ROS 2    : $ROS_DISTRO_NAME"
 echo "  저장소   : $REPO_DIR"
 echo "  워크스페이스: $WS"
 
-if [ "${VERSION_ID:-}" != "24.04" ]; then
-  warn "Ubuntu 24.04 가 아닙니다 (현재 ${VERSION_ID:-?}). ROS 2 Jazzy 는 24.04 대상입니다."
+if [ "${VERSION_ID:-}" != "26.04" ]; then
+  warn "Ubuntu 26.04 가 아닙니다 (현재 ${VERSION_ID:-?}). ROS 2 Lyrical 은 26.04 대상입니다."
+  warn "24.04 라면 main 브랜치의 install.sh (Jazzy 판)를 쓰세요."
   read -rp "  그래도 계속할까요? [y/N] " a; [ "$a" = y ] || exit 1
 fi
 
@@ -101,38 +113,51 @@ fi
 echo "deb [arch=$(dpkg --print-architecture) signed-by=$ROS_KEYRING] http://packages.ros.org/ros2/ubuntu $VERSION_CODENAME main" \
   | sudo tee /etc/apt/sources.list.d/ros2.list >/dev/null
 
-# Gazebo (OSRF)
-GZ_KEYRING=/usr/share/keyrings/pkgs-osrf-archive-keyring.gpg
-if [ ! -s "$GZ_KEYRING" ]; then
-  curl -fsSL https://packages.osrfoundation.org/gazebo.gpg | sudo tee "$GZ_KEYRING" >/dev/null
-  sudo chmod 0644 "$GZ_KEYRING"
+# Gazebo(OSRF) 저장소는 등록하지 않는다.
+#   26.04(resolute)용 gz-harmonic / gz-*-sim 패키지가 OSRF 쪽에 없고,
+#   ros-${DISTRO}-gz-sim-vendor 가 시뮬레이터를 자기완결형으로 제공한다.
+#   Jazzy 판을 먼저 돌렸던 머신이면 그때 만든 목록이 남아 있으므로 치운다.
+if [ -f /etc/apt/sources.list.d/gazebo-stable.list ]; then
+  warn "이전(Jazzy 판) Gazebo 저장소 목록을 제거합니다 — Lyrical 에서는 쓰지 않습니다."
+  sudo rm -f /etc/apt/sources.list.d/gazebo-stable.list
 fi
-echo "deb [arch=$(dpkg --print-architecture) signed-by=$GZ_KEYRING] http://packages.osrfoundation.org/gazebo/ubuntu-stable $VERSION_CODENAME main" \
-  | sudo tee /etc/apt/sources.list.d/gazebo-stable.list >/dev/null
 
 sudo apt-get update -qq
 
 # --------------------------------------------------------------------------
 log "2/5  패키지 설치 (오래 걸립니다. 로그: $LOG)"
 # --------------------------------------------------------------------------
+# Lyrical 에 아직 올라오지 않아 일부러 뺀 것들:
+#   navigation2, nav2-bringup      → Nav2 구성요소를 아래에서 개별 설치
+#   turtlebot3, turtlebot3-cartographer
+#   gz-harmonic (OSRF)             → gz-sim-vendor 가 대체
 PKGS=(
   ros-${ROS_DISTRO_NAME}-desktop
   ros-dev-tools
   ros-${ROS_DISTRO_NAME}-ros-gz
-  ros-${ROS_DISTRO_NAME}-turtlebot3
   ros-${ROS_DISTRO_NAME}-turtlebot3-msgs
   ros-${ROS_DISTRO_NAME}-turtlebot3-gazebo
-  ros-${ROS_DISTRO_NAME}-turtlebot3-cartographer
-  ros-${ROS_DISTRO_NAME}-navigation2
-  ros-${ROS_DISTRO_NAME}-nav2-bringup
   ros-${ROS_DISTRO_NAME}-slam-toolbox
   ros-${ROS_DISTRO_NAME}-teleop-twist-keyboard
   ros-${ROS_DISTRO_NAME}-joint-state-publisher-gui
   ros-${ROS_DISTRO_NAME}-xacro
   ros-${ROS_DISTRO_NAME}-rmw-cyclonedds-cpp
+  # ── Nav2: 메타패키지가 없어 구성요소를 직접 나열한다 ──
+  ros-${ROS_DISTRO_NAME}-nav2-amcl
+  ros-${ROS_DISTRO_NAME}-nav2-bt-navigator
+  ros-${ROS_DISTRO_NAME}-nav2-controller
+  ros-${ROS_DISTRO_NAME}-nav2-planner
+  ros-${ROS_DISTRO_NAME}-nav2-behaviors
+  ros-${ROS_DISTRO_NAME}-nav2-lifecycle-manager
+  ros-${ROS_DISTRO_NAME}-nav2-map-server
+  ros-${ROS_DISTRO_NAME}-nav2-costmap-2d
+  ros-${ROS_DISTRO_NAME}-nav2-waypoint-follower
+  ros-${ROS_DISTRO_NAME}-nav2-velocity-smoother
+  ros-${ROS_DISTRO_NAME}-nav2-collision-monitor
+  ros-${ROS_DISTRO_NAME}-nav2-rviz-plugins
+  ros-${ROS_DISTRO_NAME}-nav2-simple-commander
   python3-argcomplete
   mesa-utils
-  gz-harmonic
 )
 
 : > "$LOG"
@@ -203,7 +228,7 @@ echo "  완료"
 log "4/5  워크스페이스 연결"
 # --------------------------------------------------------------------------
 # build/install/log 는 반드시 리눅스 네이티브 파일시스템에 둔다.
-# (Windows /mnt/c 에 두면 빌드가 3배 이상 느려짐 — 실측 52s vs 181s)
+# (Windows /mnt/c 에 두면 작은 파일 I/O 가 수십 배 느려져 빌드가 3배 이상 걸린다)
 mkdir -p "$WS/maps"
 
 if [ -e "$WS/src" ] && [ ! -L "$WS/src" ]; then
@@ -229,8 +254,15 @@ if colcon build --symlink-install --parallel-workers 2; then
   echo "  확인:"
   echo "    ros2 run demo_nodes_cpp talker"
   echo "    ros2 run study_py listener"
+  echo "    gz sim --versions        # gz-sim-vendor 가 제공하는 Gazebo"
   echo
   echo "  커리큘럼: $REPO_DIR/docs/00-환경-정리.md 부터"
+  echo
+  warn "07·08 편(Nav2)은 아직 진행할 수 없습니다."
+  warn "  Nav2 알고리즘은 전부 설치됐지만, 이를 띄우는 nav2-bringup 과"
+  warn "  turtlebot3-navigation2 가 Lyrical 에 아직 릴리스되지 않았습니다."
+  warn "  01~06 편은 그대로 진행하시면 됩니다. 확인:"
+  warn "    apt-cache policy ros-${ROS_DISTRO_NAME}-nav2-bringup"
 else
   die "빌드 실패. 위 오류를 확인하세요."
 fi
