@@ -23,7 +23,7 @@ class AddClient(Node):
 def main():
     rclpy.init()
     node = AddClient()
-    a = int(sys.argv[1]) if len(sys.argv) > 2 else 3
+    a = int(sys.argv[1]) if len(sys.argv) > 1 else 3
     b = int(sys.argv[2]) if len(sys.argv) > 2 else 4
     future = node.send(a, b)
     rclpy.spin_until_future_complete(node, future)
