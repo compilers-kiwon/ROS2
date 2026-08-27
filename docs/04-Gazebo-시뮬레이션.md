@@ -14,17 +14,34 @@ Gazebo는 역사가 복잡해서 **인터넷 자료의 절반이 지금은 안 �
 | 2022~2023 | Ignition Gazebo | `ign gazebo` | 이름만 바뀜 |
 | 2023~ | **Gazebo (신형)** | **`gz sim`** | ← **우리가 쓰는 것** |
 
-우리가 설치한 것은 **Gazebo Harmonic**, 명령어는 **`gz sim`** 입니다.
+신형 Gazebo 안에서도 릴리스마다 이름과 내부 버전이 다릅니다:
+
+| 릴리스 | `gz sim` 버전 | 짝이 되는 ROS 2 |
+|---|---|---|
+| Harmonic | 8 | Jazzy |
+| Ionic | 9 | Kilted |
+| **Jetty** | **10** | **Lyrical ← 우리가 쓰는 것** |
+
+확인은 이렇게 합니다:
+
+```bash
+gz sim --versions
+```
+
+> **이 환경에서 Gazebo는 OSRF 저장소가 아니라 `ros-lyrical-gz-sim-vendor` 가 제공합니다.**
+> 그래서 `gz` 명령은 **ROS 2 를 source 한 뒤에야** `PATH` 에 잡힙니다.
+> `command not found: gz` 가 뜨면 `source /opt/ros/lyrical/setup.bash` 부터 하세요.
 
 > **검색할 때 요령:** `gazebo ros2` 로 검색하면 옛날 Classic 자료가 나옵니다.
-> **`gz sim jazzy`** 또는 **`ros_gz harmonic`** 으로 검색하세요.
+> **`gz sim jetty`** 또는 **`ros_gz`** 로 검색하세요. Harmonic 기준 자료도 대부분
+> 그대로 통합니다 — SDF 문법과 시스템 플러그인 이름이 거의 바뀌지 않았습니다.
 > 자료에 `ign gazebo`나 `<gazebo>` 태그 안에 `libgazebo_ros_*.so`가 보이면 **옛날 자료입니다.**
 
 ---
 
-## 1. 이 PC에서 Gazebo 돌리기 (중요)
+## 1. 실행 모드 고르기 (중요)
 
-i5-7200U + Intel HD 620입니다. Gazebo 3D GUI는 무겁습니다. **전략이 필요합니다.**
+Gazebo 3D GUI는 무겁습니다. **물리와 렌더링을 분리해서 생각하세요.**
 
 ### 세 가지 실행 모드
 
@@ -51,10 +68,20 @@ gzsim-headless shapes.sdf     # = gz sim -v4 -r -s shapes.sdf
 
 ### 렌더링이 너무 느릴 때
 
+먼저 GPU 가속이 걸려 있는지 봅니다:
+
 ```bash
-# OGRE 1 사용 (구형 엔진, 훨씬 가벼움)
+glxinfo -B | grep 'OpenGL renderer'   # D3D12=가속됨 / llvmpipe=소프트웨어 렌더링
+```
+
+`llvmpipe` 라면 **헤드리스(`-s`)가 가장 확실한 해법**입니다.
+구형 렌더링 엔진을 시도해 볼 수도 있습니다:
+
+```bash
 gz sim --render-engine ogre -r my_world.sdf
 ```
+
+> 다만 OGRE 1 은 vendor 빌드에 포함되지 않았을 수 있습니다. 안 되면 헤드리스를 쓰세요.
 
 ### 성능 확인
 
@@ -228,7 +255,8 @@ gz sim -v4 -r my_world.sdf
 </link>
 ```
 
-> `update_rate`를 낮추면(예: 5) 이 PC에서 훨씬 가벼워집니다. 학습용으로 충분합니다.
+> `update_rate`를 낮추면(예: 5) 부하가 크게 줄어듭니다. 학습용으로는 5~10Hz 로 충분합니다.
+> 저장소의 `my_robot` 라이다도 5Hz 로 잡혀 있습니다.
 
 ### 카메라
 
@@ -244,8 +272,8 @@ gz sim -v4 -r my_world.sdf
 </sensor>
 ```
 
-> **해상도를 640x480 이상으로 올리지 마세요.** Intel HD 620에서 크게 느려집니다.
-> 320x240으로도 학습에는 전혀 지장 없습니다.
+> **해상도를 올릴수록 급격히 무거워집니다.** 카메라는 브리지 대역폭까지 함께 먹습니다.
+> 320x240 으로도 학습에는 전혀 지장 없습니다. GPU 가속이 안 걸린 환경이면 특히 그렇습니다.
 
 ### IMU
 
@@ -417,13 +445,13 @@ ros2 run teleop_twist_keyboard teleop_twist_keyboard
 1. 인터넷 예제에 `<plugin filename="libgazebo_ros_diff_drive.so">`가 있다. 우리 환경에서 쓸 수 있나?
 2. Gazebo에서 라이다가 도는데 `ros2 topic list`에 `/scan`이 없다. 원인은?
 3. `/clock` 브리지를 빠뜨리면 무슨 일이 생기나?
-4. 이 PC에서 SLAM 실습을 할 때 권장하는 Gazebo 실행 방식은?
+4. SLAM 실습을 할 때 권장하는 Gazebo 실행 방식은?
 5. RTF가 0.3이면 시뮬레이션 결과가 부정확해지나?
 
 <details>
 <summary>정답</summary>
 
-1. 없다. Gazebo Classic용 플러그인이다. 신형에서는 `gz-sim-diff-drive-system`을 쓴다.
+1. 없다. Gazebo Classic용 플러그인이다. 신형(Jetty 포함)에서는 `gz-sim-diff-drive-system`을 쓴다.
 2. 브리지(`ros_gz_bridge`)를 안 띄웠다. Gazebo 토픽과 ROS 2 토픽은 별개의 시스템이다. `gz topic -l`에는 보일 것이다.
 3. ROS 2 노드들이 시뮬레이션 시계를 못 받아서, `use_sim_time:=true`를 줘도 시간이 안 흐른다. TF 조회가 전부 실패하고 Nav2/SLAM이 동작하지 않는다.
 4. `-s` 헤드리스로 물리만 돌리고, 시각화는 RViz2로 한다. 훨씬 가볍고 센서/물리 동작은 동일하다.

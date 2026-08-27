@@ -182,12 +182,16 @@ glxinfo -B | grep 'OpenGL renderer'
 - `D3D12 (...)` → GPU 가속됨
 - `llvmpipe` → CPU 소프트웨어 렌더링. 동작은 하지만 3D가 느립니다
 
-`llvmpipe`가 나오면 **Gazebo를 헤드리스(`gui:=false`)로 돌리고 RViz2로 시각화**하세요. 센서·물리는 100% 동일하게 동작하고 3D 렌더링 부하만 사라집니다.
+`llvmpipe`가 나오면 **Gazebo를 헤드리스로 돌리고 RViz2로 시각화**하세요. 센서·물리는 100% 동일하게 동작하고 3D 렌더링 부하만 사라집니다.
+
+저장소의 `my_robot_sim` 은 `gui:=false` 를 지원합니다:
 
 ```bash
-ros2 launch turtlebot3_gazebo turtlebot3_world.launch.py gui:=false
-rviz2   # 다른 터미널에서
+ros2 launch my_robot_sim spawn_robot.launch.py gui:=false
 ```
+
+TurtleBot3 쪽은 Lyrical 의 launch 에 `gui` 인자가 없어 조합이 조금 다릅니다 —
+[05장 2절](docs/05-TurtleBot3-실습.md#헤드리스로-돌리기-)을 보세요.
 
 > 커리큘럼 곳곳에 헤드리스 우선 전략과 `burger` 모델 기본값, 라이다 5Hz 하향 같은
 > 저사양 대응이 들어 있습니다. 이 PC에서는 대부분 불필요하지만, 헤드리스 자체는

@@ -3,11 +3,16 @@
 지금까지 로봇을 직접 만들었습니다. 이제 **잘 만들어진 로봇**을 써봅니다.
 TurtleBot3는 ROS 학습의 사실상 표준 플랫폼이라, 자료가 압도적으로 많습니다.
 
+> **Lyrical 에서의 가용성:** `turtlebot3_gazebo` 는 자기완결형이라 정상 설치되고
+> 이 장은 그대로 진행할 수 있습니다. 다만 `turtlebot3_teleop` 과
+> `turtlebot3_bringup` 은 아직 릴리스되지 않아 **대체 명령을 씁니다.**
+> 아래에서 해당 지점마다 표시해 두었습니다.
+
 ---
 
 ## 1. 모델 고르기
 
-| 모델 | 센서 | 이 PC에서 |
+| 모델 | 센서 | 비고 |
 |---|---|---|
 | `burger` | 라이다만 | **권장.** 가장 가벼움 |
 | `waffle` | 라이다 + 카메라 | 무거움. 카메라 실습할 때만 |
@@ -42,21 +47,56 @@ ros2 launch turtlebot3_gazebo empty_world.launch.py       # 빈 공간
 ros2 launch turtlebot3_gazebo turtlebot3_house.launch.py  # 집 (무거움)
 ```
 
-> `turtlebot3_house`는 이 PC에서 상당히 무겁습니다. 처음엔 `turtlebot3_world`로 하세요.
+> `turtlebot3_house`는 상당히 무겁습니다. 처음엔 `turtlebot3_world`로 하세요.
 
-### 헤드리스로 (권장) ★
+### 헤드리스로 돌리기 ★
 
-GUI 없이 물리만 돌리고 RViz2로 봅니다.
+> **주의 — Lyrical 에서는 `gui:=false` 가 듣지 않습니다.**
+> `turtlebot3_world.launch.py` 가 `gui` 인자를 선언하지 않고 Gazebo GUI(`-g`)를
+> 무조건 함께 띄웁니다. 인자를 줘도 아무 효과가 없습니다. 게다가 GUI 창을 그냥 닫으면
+> `on_exit_shutdown` 때문에 시뮬레이터 전체가 같이 종료됩니다.
+>
+> 헤드리스가 필요하면 launch 가 하는 일을 **직접 조합**해야 합니다. 아래가 그 방법입니다.
+
+먼저 경로를 잡습니다 (터미널마다):
 
 ```bash
-# 터미널 1 — 시뮬레이터 (GUI 없음)
-ros2 launch turtlebot3_gazebo turtlebot3_world.launch.py gui:=false
-
-# 터미널 2 — 시각화
-ros2 launch turtlebot3_bringup rviz2.launch.py
+export TB3_SHARE=$(ros2 pkg prefix turtlebot3_gazebo)/share/turtlebot3_gazebo
+export GZ_SIM_RESOURCE_PATH="$TB3_SHARE/models:$GZ_SIM_RESOURCE_PATH"
 ```
 
-체감 속도가 크게 다릅니다. 이 PC에서는 이 방식을 기본으로 쓰세요.
+터미널 3개로 나눠 실행합니다:
+
+```bash
+# 터미널 1 — Gazebo 서버만 (-s = 서버, GUI 없음)
+ros2 launch ros_gz_sim gz_sim.launch.py \
+  gz_args:="-r -s -v2 $TB3_SHARE/worlds/turtlebot3_world.world"
+
+# 터미널 2 — URDF -> TF (계속 떠 있어야 함)
+ros2 launch turtlebot3_gazebo robot_state_publisher.launch.py use_sim_time:=true
+
+# 터미널 3 — 로봇 스폰 (한 번 실행되고 끝남)
+ros2 launch turtlebot3_gazebo spawn_turtlebot3.launch.py
+```
+
+시각화는 별도 터미널에서 `rviz2` 로 합니다.
+
+> **`turtlebot3_bringup` 이 Lyrical 에 아직 없습니다.** 미리 만들어진 RViz2 설정
+> (`rviz2.launch.py`)을 쓸 수 없으므로 `rviz2` 를 그냥 띄우고 **아래 5절대로 직접
+> 설정**하세요. 한 번 잡아두고 `File → Save Config As` 로 저장하면
+> 다음부터 `rviz2 -d 내설정.rviz` 로 바로 띄울 수 있습니다.
+
+### 그냥 GUI 로 돌려도 됩니다
+
+헤드리스는 **3D 렌더링이 병목일 때** 의미가 있습니다. GPU 가속이 걸려 있고 CPU 여유가
+있다면 기본 launch 를 그대로 쓰는 편이 훨씬 간단합니다:
+
+```bash
+ros2 launch turtlebot3_gazebo turtlebot3_world.launch.py
+```
+
+`glxinfo -B | grep 'OpenGL renderer'` 가 `llvmpipe` 를 뱉거나 RTF 가 눈에 띄게
+떨어질 때만 위의 헤드리스 조합으로 가세요.
 
 > launch 인자 이름은 패키지 버전에 따라 다를 수 있습니다. 확인하려면:
 > ```bash
@@ -68,19 +108,25 @@ ros2 launch turtlebot3_bringup rviz2.launch.py
 ## 3. 운전하기
 
 ```bash
-ros2 run turtlebot3_teleop teleop_keyboard
-```
-
-```
-w : 전진 가속      x : 후진 가속
-a : 좌회전         d : 우회전
-s / space : 정지
-```
-
-일반 도구를 써도 됩니다:
-```bash
 ros2 run teleop_twist_keyboard teleop_twist_keyboard
 ```
+
+키 배치가 3x3 블록입니다:
+
+```
+u  i  o        i : 전진        , : 후진
+j  k  l        j : 좌회전      l : 우회전
+m  ,  .        k : 정지        u/o/m/. : 전진·후진하며 회전
+
+q/z : 최대 속도 전체 증감
+w/x : 직진 속도만 증감
+e/c : 회전 속도만 증감
+```
+
+> **`turtlebot3_teleop` 은 Lyrical 에 아직 없습니다.** 인터넷 자료에 나오는
+> `ros2 run turtlebot3_teleop teleop_keyboard` (w/x/a/d/s 배치)는 지금 쓸 수 없습니다.
+> 위 `teleop_twist_keyboard` 가 같은 `/cmd_vel` 로 같은 `Twist` 를 발행하므로
+> **로봇 동작은 완전히 같습니다.** 키 배치만 다릅니다.
 
 > **주의:** teleop은 **터미널 창에 포커스가 있어야** 키를 받습니다.
 > 다른 창을 클릭하면 로봇이 안 움직입니다.
@@ -244,7 +290,7 @@ ros2 bag record /scan /odom /tf /tf_static /cmd_vel -o tb3_run
 1. `/scan`을 구독했는데 콜백이 안 불린다. 노드도 떠 있고 `ros2 topic hz /scan`은 잘 나온다. 원인은?
 2. `min(scan.ranges)`로 최근접 거리를 구했더니 이상한 값이 나온다. 왜?
 3. teleop을 켰는데 로봇이 안 움직인다. 확인할 것은?
-4. 이 PC에서 TurtleBot3 실습 시 권장 설정 두 가지는?
+4. TurtleBot3 실습 시 부하를 줄이는 권장 설정 두 가지는?
 5. 정사각형 주행을 반복하면 출발점에서 점점 멀어진다. 이 현상의 이름과 해결 방향은?
 
 <details>
@@ -252,8 +298,8 @@ ros2 bag record /scan /odom /tf /tf_static /cmd_vel -o tb3_run
 
 1. QoS 불일치. 센서 토픽은 `BEST_EFFORT`로 발행되므로 `qos_profile_sensor_data`를 써야 한다.
 2. `ranges`에 `inf`(범위 밖)와 `0`/`nan`이 섞여 있다. `math.isfinite()`로 걸러야 한다.
-3. (1) teleop 터미널에 포커스가 있는지, (2) `TURTLEBOT3_MODEL`이 설정됐는지, (3) `ros2 topic echo /cmd_vel`로 명령이 실제 나가는지.
-4. (1) `burger` 모델 사용, (2) Gazebo를 헤드리스(`gui:=false`)로 돌리고 RViz2로 시각화.
+3. (1) teleop 터미널에 포커스가 있는지, (2) `TURTLEBOT3_MODEL`이 설정됐는지, (3) `ros2 topic echo /cmd_vel`로 명령이 실제 나가는지. `teleop_twist_keyboard`는 `i` 가 전진이다 — `w` 를 누르면 속도만 올라가고 안 움직인다.
+4. (1) `burger` 모델 사용, (2) Gazebo 를 헤드리스로 돌리고 RViz2 로 시각화. 단 Lyrical 의 `turtlebot3_world.launch.py` 는 `gui` 인자가 없어 `gui:=false` 가 듣지 않는다. 2절의 조합 방식을 써야 한다.
 5. **오도메트리 누적 오차(odometry drift).** 바퀴 미끄러짐 등이 쌓인다. 라이다로 외부 기준을 잡아 보정하는 것이 SLAM/AMCL이며, 다음 장의 주제다.
 
 </details>

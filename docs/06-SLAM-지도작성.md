@@ -29,9 +29,9 @@ SLAM은 **라이다로 본 주변 모양**을 기준점으로 삼아 이 오차�
 터미널 4개가 필요합니다.
 
 ```bash
-# ── 터미널 1: 시뮬레이터 (헤드리스 권장)
+# ── 터미널 1: 시뮬레이터
 tb3 burger
-ros2 launch turtlebot3_gazebo turtlebot3_world.launch.py gui:=false
+ros2 launch turtlebot3_gazebo turtlebot3_world.launch.py
 
 # ── 터미널 2: SLAM
 ros2 launch slam_toolbox online_async_launch.py use_sim_time:=true
@@ -40,20 +40,27 @@ ros2 launch slam_toolbox online_async_launch.py use_sim_time:=true
 rviz2
 
 # ── 터미널 4: 운전
-ros2 run turtlebot3_teleop teleop_keyboard
+ros2 run teleop_twist_keyboard teleop_twist_keyboard
 ```
+
+> 헤드리스로 돌리고 싶다면 [05장 2절](05-TurtleBot3-실습.md#헤드리스로-돌리기-)의 조합을 쓰세요.
+> Lyrical 의 `turtlebot3_world.launch.py` 는 `gui` 인자가 없어 `gui:=false` 가 듣지 않습니다.
 
 > **`use_sim_time:=true`를 절대 빠뜨리지 마세요.**
 > 이게 없으면 SLAM이 실제 시계를 보고 Gazebo는 시뮬레이션 시계를 봐서
 > "extrapolation into the future" 에러가 쏟아지고 지도가 안 만들어집니다.
 
-### TurtleBot3 전용 launch (더 간단)
+### Cartographer 는 아직 못 씁니다
+
+Cartographer 는 Google 이 만든 다른 SLAM 구현이고, slam_toolbox 와 결과를 비교해 보는 것이
+좋은 실습입니다. 다만 이를 TurtleBot3 에 물려주는 `turtlebot3_cartographer` 가
+**Lyrical 에 아직 릴리스되지 않았습니다.**
 
 ```bash
-ros2 launch turtlebot3_cartographer cartographer.launch.py use_sim_time:=true
+apt-cache policy ros-lyrical-turtlebot3-cartographer   # 버전이 잡히면 사용 가능
 ```
 
-Cartographer는 Google이 만든 다른 SLAM 구현입니다. slam_toolbox와 결과를 비교해 보는 것도 좋은 실습입니다.
+이 장은 `slam_toolbox` 만으로 전부 진행할 수 있습니다.
 
 ---
 
@@ -175,7 +182,7 @@ RViz2에서 `/map`을 보면 저장한 지도가 뜹니다.
 | `minimum_travel_heading` | 이만큼 회전해야 스캔 처리 | 크게 하면 가벼워짐 |
 | `loop_search_maximum_distance` | 루프 클로저 탐색 범위 | 크면 정확하나 무거움 |
 
-**이 PC가 버거우면** `minimum_travel_distance`를 0.5 정도로 키우면 CPU 부하가 줄어듭니다.
+**CPU 가 버거우면** `minimum_travel_distance`를 0.5 정도로 키우면 부하가 줄어듭니다.
 
 ```bash
 ros2 param list /slam_toolbox

@@ -1,5 +1,18 @@
 # 07. Navigation2 — 자율주행
 
+> ## ⚠ 이 장은 아직 진행할 수 없습니다
+>
+> Nav2 **알고리즘 패키지는 전부 설치되어 있지만**, 이를 띄우는 `nav2_bringup` 과
+> `turtlebot3_navigation2` 가 Lyrical 에 아직 릴리스되지 않았습니다.
+> 아래 내용은 그것들이 올라온 뒤에 쓸 수 있습니다. 개념 설명은 지금 읽어도 유효합니다.
+>
+> ```bash
+> apt-cache policy ros-lyrical-nav2-bringup
+> ```
+>
+> 또한 Lyrical 의 `turtlebot3_world.launch.py` 는 `gui` 인자가 없어
+> 아래 `gui:=false` 는 듣지 않습니다. [05장 2절](05-TurtleBot3-실습.md#헤드리스로-돌리기-) 참고.
+
 지도가 있고, 목적지를 찍으면 **알아서 갑니다.** ROS 2에서 가장 화려하고 가장 복잡한 부분입니다.
 
 ---
