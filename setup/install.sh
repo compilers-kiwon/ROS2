@@ -203,8 +203,16 @@ export GZ_SIM_RESOURCE_PATH="\$HOME/ros2_ws/src/my_robot_sim/models:\$HOME/ros2_
 alias roscd='cd \$HOME/ros2_ws'
 alias rosrepo='cd \$ROS2_STUDY_REPO'
 alias rossrc='source \$HOME/ros2_ws/install/setup.bash && echo "workspace sourced"'
+# 워커 수는 CPU 코어 수와 메모리 중 작은 쪽에 맞춘다.
+# C++ 컴파일 잡 하나가 대략 2GB 를 쓰므로 코어만 보고 늘리면 OOM 으로 죽는다.
 rosbuild() {
-  ( cd "\$HOME/ros2_ws" && colcon build --symlink-install --parallel-workers 2 \\
+  local jobs mem_gb mem_jobs
+  jobs=\$(nproc)
+  mem_gb=\$(( \$(awk '/MemTotal/{print \$2}' /proc/meminfo) / 1024 / 1024 ))
+  mem_jobs=\$(( mem_gb / 2 ))
+  [ "\$mem_jobs" -lt 1 ] && mem_jobs=1
+  [ "\$jobs" -gt "\$mem_jobs" ] && jobs=\$mem_jobs
+  ( cd "\$HOME/ros2_ws" && colcon build --symlink-install --parallel-workers "\$jobs" \\
       --event-handlers console_cohesion+ "\$@" )
 }
 tb3() {
@@ -246,7 +254,15 @@ log "5/5  빌드"
 # shellcheck disable=SC1090
 source "/opt/ros/${ROS_DISTRO_NAME}/setup.bash"
 cd "$WS"
-if colcon build --symlink-install --parallel-workers 2; then
+
+# 워커 수: CPU 코어와 메모리 중 작은 쪽. 잡당 2GB 가정.
+JOBS=$(nproc)
+MEM_JOBS=$(( $(awk '/MemTotal/{print $2}' /proc/meminfo) / 1024 / 1024 / 2 ))
+[ "$MEM_JOBS" -lt 1 ] && MEM_JOBS=1
+[ "$JOBS" -gt "$MEM_JOBS" ] && JOBS=$MEM_JOBS
+echo "  병렬 워커: $JOBS (코어 $(nproc)개, 메모리 기준 상한 ${MEM_JOBS})"
+
+if colcon build --symlink-install --parallel-workers "$JOBS"; then
   echo
   log "설치 완료"
   echo "  새 터미널을 열거나  source ~/.bashrc  를 실행하세요."
